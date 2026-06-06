@@ -1,0 +1,46 @@
+version: '3.9'
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: netflix_mongo_db
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: netflix
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: netflix_backend_api
+    ports:
+      - "5001:5000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/netflix
+      - JWT_SECRET=supersecretkey_netflix_clone_312
+      - JWT_REFRESH_SECRET=refreshsecretkey_netflix_clone_987
+      - FRONTEND_URL=http://localhost:3000
+      - PORT=5000
+    depends_on:
+      - mongo
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+      - /tmp/netflix:/tmp # FFmpeg scratch folder for transcoding segments
+    restart: unless-stopped
+
+  frontend:
+    image: nginx:alpine
+    container_name: netflix_frontend_web
+    ports:
+      - "3000:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
